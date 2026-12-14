@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<title>一禾 · 2027春节档期播报生成器</title>
+<title>一禾 · 2026-2027春节档期播报生成器</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   html, body {
@@ -18,13 +18,41 @@
     font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Noto Sans SC", sans-serif;
     color: #362B25;
     min-height: 100vh;
-    padding: 14px 10px calc(28px + env(safe-area-inset-bottom));
+    padding: 12px 10px calc(28px + env(safe-area-inset-bottom));
     display: flex;
     flex-direction: column;
     align-items: center;
   }
 
-  /* Responsive Poster Canvas (displays cleanly on iPhone/Android; exports at exact 1080x1440!) */
+  /* EXTERNAL MONTH SWITCHER (NEVER CAPTURED IN EXPORTED PNG!) */
+  .month-tabs {
+    width: 100%;
+    max-width: 540px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .m-tab {
+    background: #FFFFFF;
+    border: 1.5px solid #DDD2C3;
+    border-radius: 12px;
+    padding: 10px 6px;
+    font-size: 13.5px;
+    font-weight: 800;
+    color: #6B5A4E;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.15s ease;
+  }
+  .m-tab.active {
+    background: #362B25;
+    border-color: #362B25;
+    color: #F7E8D2;
+    box-shadow: 0 5px 14px rgba(54, 43, 37, 0.2);
+  }
+
+  /* POSTER CANVAS (ONLY THIS AREA IS CAPTURED AT EXACT 1080x1440!) */
   .poster-card {
     width: 100%;
     max-width: 540px;
@@ -41,7 +69,7 @@
     width: 540px !important;
     max-width: 540px !important;
     height: 720px !important;
-    padding: 32px 32px 28px !important;
+    padding: 28px 30px 24px !important;
     border-radius: 0 !important;
     box-shadow: none !important;
   }
@@ -53,7 +81,7 @@
     pointer-events: none;
   }
   .export-mode .frame {
-    inset: 14px;
+    inset: 13px;
     border-radius: 18px;
   }
 
@@ -80,7 +108,7 @@
     letter-spacing: 0.3px;
     line-height: 1.2;
   }
-  .export-mode .title { font-size: 23px; letter-spacing: 1px; }
+  .export-mode .title { font-size: 22px; letter-spacing: 0.8px; }
   .brand-seal {
     background: #362B25;
     color: #F5E6D3;
@@ -94,7 +122,7 @@
   .export-mode .brand-seal { font-size: 11px; padding: 5px 12px; }
 
   .update-bar {
-    margin: 11px 0 9px;
+    margin: 10px 0 8px;
     background: #FFF6E8;
     border: 1px solid #EAD2B0;
     border-radius: 10px;
@@ -109,7 +137,7 @@
     cursor: pointer;
   }
   .export-mode .update-bar {
-    margin: 12px 0 10px;
+    margin: 10px 0 8px;
     padding: 7px 14px;
     font-size: 11.5px;
   }
@@ -119,12 +147,12 @@
     display: flex;
     gap: 16px;
     justify-content: center;
-    margin: 8px 0 10px;
+    margin: 6px 0 8px;
     font-size: 11.5px;
     color: #5C4E45;
     font-weight: 700;
   }
-  .export-mode .legend { font-size: 12px; gap: 18px; }
+  .export-mode .legend { font-size: 12px; gap: 18px; margin: 7px 0 9px; }
   .lg-item { display: inline-flex; align-items: center; gap: 6px; }
   .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
   .d-full { background: #C84B45; }
@@ -137,21 +165,22 @@
     font-size: 11px;
     font-weight: 700;
     color: #9A8B7E;
-    margin-bottom: 6px;
+    margin-bottom: 5px;
   }
   .cal-grid {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 4px;
-    margin-bottom: 14px;
+    margin-bottom: 12px;
   }
-  .export-mode .cal-grid { gap: 8px; margin-bottom: 0; }
+  .export-mode .cal-grid { gap: 7px; margin-bottom: 0; }
+  .export-mode .cal-grid.rows-5 { gap: 6px; }
 
   .day {
     background: #FFFFFF;
     border: 1px solid #ECE2D5;
     border-radius: 9px;
-    height: 60px;
+    height: 58px;
     padding: 5px 1px;
     display: flex;
     flex-direction: column;
@@ -163,19 +192,45 @@
     min-width: 0;
   }
   .day:active { transform: scale(0.95); }
-  .export-mode .day { height: 70px; border-radius: 12px; padding: 7px 3px; }
-  .d-num { font-size: 14.5px; font-weight: 800; color: #3A2E28; line-height: 1; }
+  .day.empty {
+    background: transparent !important;
+    border: none !important;
+    cursor: default !important;
+    pointer-events: none;
+  }
+  .day.past {
+    background: #F4F1EC !important;
+    border-color: #E7E2DA !important;
+    opacity: 0.56;
+    cursor: not-allowed !important;
+  }
+  .day.past:active { transform: none; }
+  .day.past .d-num { color: #9E968E; }
+  .day.past .d-st { background: #D2CBC2; color: #FFFFFF; }
+
+  /* Export exact heights for 4-row vs 5-row months so 540x720 is always balanced */
+  .export-mode .day { height: 76px; border-radius: 12px; padding: 8px 3px; }
+  .export-mode .cal-grid.rows-5 .day { height: 63px; border-radius: 10px; padding: 5px 2px; }
+
+  .d-num { font-size: 14px; font-weight: 800; color: #3A2E28; line-height: 1; }
   .export-mode .d-num { font-size: 15px; }
-  .d-sub { font-size: 9px; color: #9A8B7E; }
+  .export-mode .cal-grid.rows-5 .d-num { font-size: 14px; }
+
+  .d-sub { font-size: 8.8px; color: #9A8B7E; white-space: nowrap; }
+  .d-sub.hl-sub { color: #B85A34; font-weight: 700; }
   .export-mode .d-sub { font-size: 9.5px; }
+  .export-mode .cal-grid.rows-5 .d-sub { font-size: 9px; }
+
   .d-st {
-    font-size: 9px;
+    font-size: 8.8px;
     font-weight: 800;
     padding: 2px 5px;
     border-radius: 999px;
     white-space: nowrap;
   }
   .export-mode .d-st { font-size: 9.5px; padding: 2px 7px; }
+  .export-mode .cal-grid.rows-5 .d-st { font-size: 9px; padding: 1.5px 6px; }
+
   .day.full { background: #FDF0EF; border-color: #ECC0BC; }
   .day.full .d-st { background: #C84B45; color: #fff; }
   .day.open { background: #F1F8F3; border-color: #C2DFC8; }
@@ -185,15 +240,15 @@
     background: #FFFFFF;
     border: 1.2px solid #E8DDD0;
     border-radius: 12px;
-    padding: 11px 12px;
+    padding: 10px 12px;
     text-align: center;
   }
-  .export-mode .bottom-note { border-radius: 14px; padding: 12px 16px; }
+  .export-mode .bottom-note { border-radius: 14px; padding: 11px 16px; }
   .bn-main {
     font-size: 12px;
     font-weight: 800;
     color: #4A382E;
-    margin-bottom: 4px;
+    margin-bottom: 3px;
   }
   .export-mode .bn-main { font-size: 12.5px; }
   .bn-sub {
@@ -207,7 +262,7 @@
   .controls {
     width: 100%;
     max-width: 540px;
-    margin-top: 16px;
+    margin-top: 14px;
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -334,14 +389,21 @@
 </head>
 <body>
 
-  <!-- 1. POSTER CANVAS (ONLY THIS AREA IS CAPTURED) -->
+  <!-- EXTERNAL 3-MONTH SWITCHER (NOT CAPTURED IN EXPORT) -->
+  <div class="month-tabs" id="monthTabs">
+    <button class="m-tab" data-month="2026-12">2026年12月</button>
+    <button class="m-tab" data-month="2027-01">2027年1月</button>
+    <button class="m-tab active" data-month="2027-02">2027年2月</button>
+  </div>
+
+  <!-- POSTER CANVAS (ONLY THIS AREA IS CAPTURED AT 1080x1440) -->
   <div id="canvas" class="poster-card">
     <div class="frame"></div>
     <div>
       <div class="top">
         <div>
-          <div class="month-en">FEBRUARY 2027 · SPRING FESTIVAL</div>
-          <div class="title">2027 春节上门喂宠档期</div>
+          <div class="month-en" id="monthEn">FEBRUARY 2027 · SPRING FESTIVAL</div>
+          <div class="title" id="monthTitle">2027年2月 春节上门喂宠档期</div>
         </div>
         <div class="brand-seal">一禾 · 武汉亲访</div>
       </div>
@@ -368,28 +430,28 @@
     </div>
   </div>
 
-  <!-- 2. EXTERNAL MOBILE CONTROLS (EXCLUDED FROM EXPORT) -->
+  <!-- EXTERNAL MOBILE CONTROLS (NOT CAPTURED IN EXPORT) -->
   <div class="controls">
-    <div class="tip-pill">👆 点击上方任意日期切换「可接 / 已约满」· 点击时间栏可手动修改</div>
-    <button class="btn-primary" id="genBtn">✨ 一键生成高清档期图</button>
+    <div class="tip-pill">👆 点击日期切换「可接 / 已约满」· 点击时间栏可手动修改</div>
+    <button class="btn-primary" id="genBtn">✨ 一键生成本月高清档期图</button>
     <div class="sub-actions">
       <button class="btn-ghost" id="refreshTimeBtn">刷新为当前时间</button>
-      <button class="btn-ghost" id="resetBtn">重置全部为可接</button>
+      <button class="btn-ghost" id="resetBtn">重置本月为可接</button>
     </div>
   </div>
 
-  <!-- Offscreen 540x720 stage for guaranteed 1080x1440 HD export on all phones -->
+  <!-- Offscreen 540x720 stage for guaranteed 1080x1440 HD export -->
   <div id="exportStage"></div>
 
-  <!-- 3. iOS & ANDROID IMAGE PREVIEW MODAL -->
+  <!-- iOS & ANDROID IMAGE PREVIEW MODAL -->
   <div class="modal-mask" id="modal">
     <div class="modal-box">
       <div class="modal-img-wrap">
-        <img id="resultImg" src="" alt="2027春节档期高清图">
+        <img id="resultImg" src="" alt="档期高清图">
       </div>
       <div class="modal-hint">👆 长按上方图片即可保存到手机相册</div>
       <div class="modal-btns">
-        <a class="m-btn dl" id="dlLink" download="一禾_2027春节档期图.png">直接下载原图</a>
+        <a class="m-btn dl" id="dlLink" download="一禾_档期图.png">直接下载原图</a>
         <button class="m-btn close" id="closeModal">返回修改</button>
       </div>
     </div>
@@ -397,20 +459,95 @@
 
 <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" onerror="var s=document.createElement('script');s.src='https://unpkg.com/html2canvas@1.4.1/dist/html2canvas.min.js';document.head.appendChild(s);"></script>
 <script>
-  const STORAGE_KEY = 'yihe_cny2027_schedule_v1';
+  const STORAGE_KEY = 'yihe_schedule_ymd_v2';
 
-  const DEFAULT_DAYS = [
-    {d:1, sub:"廿五", st:"open"}, {d:2, sub:"廿六", st:"open"}, {d:3, sub:"峰期", st:"open"},
-    {d:4, sub:"廿八", st:"open"}, {d:5, sub:"除夕", st:"open"}, {d:6, sub:"初一", st:"open"},
-    {d:7, sub:"初二", st:"open"}, {d:8, sub:"初三", st:"open"}, {d:9, sub:"初四", st:"open"},
-    {d:10,sub:"初五", st:"open"}, {d:11,sub:"初六", st:"open"}, {d:12,sub:"初七", st:"open"},
-    {d:13,sub:"初八", st:"open"}, {d:14,sub:"情人节",st:"open"},
-    {d:15,sub:"初十", st:"open"}, {d:16,sub:"十一", st:"open"}, {d:17,sub:"十二", st:"open"},
-    {d:18,sub:"十三", st:"open"}, {d:19,sub:"十四", st:"open"}, {d:20,sub:"元宵", st:"open"},
-    {d:21,sub:"十六", st:"open"}
-  ];
+  // Exact Gregorian + Chinese Lunar + Holiday calendar data (2026-12 to 2027-02)
+  // 2026-12-01 = Tuesday (offset 1); 2027-01-01 = Friday (offset 4); 2027-02-01 = Monday (offset 0)
+  // 2026-12-09 = 十一月初一; 2027-01-08 = 腊月初一; 2027-02-05 = 除夕(腊月廿九); 2027-02-06 = 春节(正月初一)
+  const MONTHS = {
+    "2026-12": {
+      en: "DECEMBER 2026 · WINTER PET CARE",
+      title: "2026年12月 上门喂宠档期",
+      offset: 1,
+      rows: 5,
+      days: [
+        {d:1,sub:"廿二",past:true},{d:2,sub:"廿三",past:true},{d:3,sub:"廿四",past:true},
+        {d:4,sub:"廿五",past:true},{d:5,sub:"廿六",past:true},{d:6,sub:"廿七",past:true},
+        {d:7,sub:"大雪",past:true},{d:8,sub:"廿九",past:true},{d:9,sub:"冬月",past:true},
+        {d:10,sub:"初二",past:true},{d:11,sub:"初三",past:true},{d:12,sub:"初四",past:true},
+        {d:13,sub:"初五",past:true},
+        {d:14,sub:"初六"},{d:15,sub:"初七"},{d:16,sub:"初八"},{d:17,sub:"初九"},
+        {d:18,sub:"初十"},{d:19,sub:"十一"},{d:20,sub:"十二"},
+        {d:21,sub:"冬至",hl:true},{d:22,sub:"十四"},{d:23,sub:"十五"},
+        {d:24,sub:"平安夜",hl:true},{d:25,sub:"圣诞节",hl:true},{d:26,sub:"十八"},
+        {d:27,sub:"十九"},{d:28,sub:"二十"},{d:29,sub:"廿一"},{d:30,sub:"廿二"},
+        {d:31,sub:"跨年夜",hl:true}
+      ]
+    },
+    "2027-01": {
+      en: "JANUARY 2027 · NEW YEAR & EARLY BIRD",
+      title: "2027年1月 上门喂宠档期",
+      offset: 4,
+      rows: 5,
+      days: [
+        {d:1,sub:"元旦",hl:true},{d:2,sub:"廿五"},{d:3,sub:"廿六"},{d:4,sub:"廿七"},
+        {d:5,sub:"小寒"},{d:6,sub:"廿九"},{d:7,sub:"三十"},
+        {d:8,sub:"腊月"},{d:9,sub:"初二"},{d:10,sub:"初三"},{d:11,sub:"初四"},
+        {d:12,sub:"初五"},{d:13,sub:"初六"},{d:14,sub:"初七"},
+        {d:15,sub:"早鸟截止",hl:true},{d:16,sub:"初九"},{d:17,sub:"初十"},{d:18,sub:"十一"},
+        {d:19,sub:"十二"},{d:20,sub:"大寒"},{d:21,sub:"十四"},
+        {d:22,sub:"十五"},{d:23,sub:"十六"},{d:24,sub:"十七"},{d:25,sub:"十八"},
+        {d:26,sub:"十九"},{d:27,sub:"二十"},{d:28,sub:"廿一"},
+        {d:29,sub:"廿二"},{d:30,sub:"小年",hl:true},{d:31,sub:"南方小年",hl:true}
+      ]
+    },
+    "2027-02": {
+      en: "FEBRUARY 2027 · SPRING FESTIVAL",
+      title: "2027年2月 春节上门喂宠档期",
+      offset: 0,
+      rows: 4,
+      days: [
+        {d:1,sub:"廿五"},{d:2,sub:"廿六"},{d:3,sub:"峰期",hl:true},{d:4,sub:"立春"},
+        {d:5,sub:"除夕",hl:true},{d:6,sub:"初一",hl:true},{d:7,sub:"初二"},
+        {d:8,sub:"初三"},{d:9,sub:"初四"},{d:10,sub:"初五"},{d:11,sub:"初六"},
+        {d:12,sub:"初七"},{d:13,sub:"初八"},{d:14,sub:"情人节",hl:true},
+        {d:15,sub:"初十"},{d:16,sub:"十一"},{d:17,sub:"十二"},{d:18,sub:"十三"},
+        {d:19,sub:"十四"},{d:20,sub:"元宵",hl:true},{d:21,sub:"十六"},
+        {d:22,sub:"十七"},{d:23,sub:"十八"},{d:24,sub:"十九"},{d:25,sub:"二十"},
+        {d:26,sub:"廿一"},{d:27,sub:"廿二"},{d:28,sub:"廿三"}
+      ]
+    }
+  };
 
-  // 1. Format current local phone time: 202X年X月X日 XX:XX
+  // Auto-select current month if within range, else default to 2026-12 / 2027-02
+  function detectDefaultMonth() {
+    const now = new Date();
+    const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    if (MONTHS[ym]) return ym;
+    return "2027-02";
+  }
+
+  let currentMonth = detectDefaultMonth();
+
+  // Per-date localStorage map keyed by "YYYY-MM-DD"
+  function loadMap() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (e) {}
+    return {};
+  }
+  function saveMap(map) {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(map)); } catch (e) {}
+  }
+
+  let statusMap = loadMap();
+
+  function dateKey(ym, day) {
+    return `${ym}-${String(day).padStart(2, '0')}`;
+  }
+
+  // Format current local phone time
   function getNowFormatted() {
     const now = new Date();
     const y = now.getFullYear();
@@ -426,69 +563,80 @@
 
   document.getElementById('updateBar').addEventListener('click', () => {
     const edited = prompt('手动修改更新时间（留空保持不变）：', timeOut.textContent);
-    if (edited && edited.trim()) {
-      timeOut.textContent = edited.trim();
-    }
+    if (edited && edited.trim()) timeOut.textContent = edited.trim();
   });
 
   document.getElementById('refreshTimeBtn').addEventListener('click', () => {
     timeOut.textContent = getNowFormatted();
   });
 
-  // 2. Load & Save localStorage
-  function loadState() {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const map = JSON.parse(saved);
-        return DEFAULT_DAYS.map(item => ({
-          ...item,
-          st: map[item.d] === 'full' ? 'full' : 'open'
-        }));
-      }
-    } catch (e) {}
-    return DEFAULT_DAYS.map(item => ({ ...item }));
-  }
-
-  function saveState(daysArr) {
-    try {
-      const map = {};
-      daysArr.forEach(i => { map[i.d] = i.st; });
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
-    } catch (e) {}
-  }
-
-  let days = loadState();
-  const labels = { full: "已约满", open: "可接" };
   const grid = document.getElementById('grid');
+  const monthEn = document.getElementById('monthEn');
+  const monthTitle = document.getElementById('monthTitle');
+  const tabs = document.querySelectorAll('.m-tab');
 
-  function renderGrid() {
+  function renderMonth(ym) {
+    currentMonth = ym;
+    const cfg = MONTHS[ym];
+    monthEn.textContent = cfg.en;
+    monthTitle.textContent = cfg.title;
+
+    tabs.forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.month === ym);
+    });
+
     grid.innerHTML = '';
-    days.forEach(item => {
+    grid.classList.toggle('rows-5', cfg.rows === 5);
+
+    // Leading empty cells for exact weekday alignment
+    for (let i = 0; i < cfg.offset; i++) {
+      const empty = document.createElement('div');
+      empty.className = 'day empty';
+      grid.appendChild(empty);
+    }
+
+    cfg.days.forEach(item => {
       const el = document.createElement('div');
-      el.className = `day ${item.st}`;
-      el.innerHTML = `<div class="d-num">${item.d}</div><div class="d-sub">${item.sub}</div><div class="d-st">${labels[item.st]}</div>`;
-      el.addEventListener('click', () => {
-        item.st = item.st === 'open' ? 'full' : 'open';
-        el.className = `day ${item.st}`;
-        el.querySelector('.d-st').textContent = labels[item.st];
-        saveState(days);
-      });
+      if (item.past) {
+        el.className = 'day past';
+        el.innerHTML = `<div class="d-num">${item.d}</div><div class="d-sub">${item.sub}</div><div class="d-st">已过</div>`;
+      } else {
+        const key = dateKey(ym, item.d);
+        const st = statusMap[key] === 'full' ? 'full' : 'open';
+        el.className = `day ${st}`;
+        const subCls = item.hl ? 'd-sub hl-sub' : 'd-sub';
+        el.innerHTML = `<div class="d-num">${item.d}</div><div class="${subCls}">${item.sub}</div><div class="d-st">${st === 'full' ? '已约满' : '可接'}</div>`;
+        el.addEventListener('click', () => {
+          const next = statusMap[key] === 'full' ? 'open' : 'full';
+          statusMap[key] = next;
+          saveMap(statusMap);
+          el.className = `day ${next}`;
+          el.querySelector('.d-st').textContent = next === 'full' ? '已约满' : '可接';
+        });
+      }
       grid.appendChild(el);
     });
   }
-  renderGrid();
 
-  // 3. Reset all to open
+  tabs.forEach(btn => {
+    btn.addEventListener('click', () => renderMonth(btn.dataset.month));
+  });
+
+  renderMonth(currentMonth);
+
+  // Reset current month to all open
   document.getElementById('resetBtn').addEventListener('click', () => {
-    if (confirm('确定要把所有日期重置为「可接」吗？')) {
-      days.forEach(i => { i.st = 'open'; });
-      saveState(days);
-      renderGrid();
+    const label = MONTHS[currentMonth].title;
+    if (confirm(`确定要把「${label}」所有可约日期重置为「可接」吗？`)) {
+      MONTHS[currentMonth].days.forEach(item => {
+        if (!item.past) delete statusMap[dateKey(currentMonth, item.d)];
+      });
+      saveMap(statusMap);
+      renderMonth(currentMonth);
     }
   });
 
-  // 4. One-click 1080x1440 HD PNG export with iOS Safari long-press preview modal
+  // One-click 1080x1440 HD PNG export of the CURRENT month
   const genBtn = document.getElementById('genBtn');
   const exportStage = document.getElementById('exportStage');
   const modal = document.getElementById('modal');
@@ -522,23 +670,19 @@
       const dataUrl = canvas.toDataURL('image/png', 1.0);
       resultImg.src = dataUrl;
       dlLink.href = dataUrl;
-      dlLink.download = `一禾_2027春节档期_${timeOut.textContent.replace(/[^\d]/g, '').slice(0, 12)}.png`;
+      dlLink.download = `一禾_${currentMonth}档期图.png`;
       modal.classList.add('show');
     } catch (err) {
       alert('生成失败，请重试：' + err.message);
     } finally {
       exportStage.innerHTML = '';
       genBtn.disabled = false;
-      genBtn.textContent = '✨ 一键生成高清档期图';
+      genBtn.textContent = '✨ 一键生成本月高清档期图';
     }
   });
 
-  document.getElementById('closeModal').addEventListener('click', () => {
-    modal.classList.remove('show');
-  });
-  modal.addEventListener('click', (e) => {
-    if (e.target === modal) modal.classList.remove('show');
-  });
+  document.getElementById('closeModal').addEventListener('click', () => modal.classList.remove('show'));
+  modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.remove('show'); });
 </script>
 </body>
 </html>
