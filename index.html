@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>一禾 · 2027春节档期播报生成器</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%;
+    max-width: 100vw;
+    overflow-x: hidden;
+  }
+  body {
+    background: #EFECE6;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Noto Sans SC", sans-serif;
+    color: #362B25;
+    min-height: 100vh;
+    padding: 14px 10px calc(28px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  /* Responsive Poster Canvas (displays cleanly on iPhone/Android; exports at exact 1080x1440!) */
+  .poster-card {
+    width: 100%;
+    max-width: 540px;
+    background: #FAF7F2;
+    padding: 20px 14px 18px;
+    border-radius: 16px;
+    box-shadow: 0 12px 34px rgba(60, 45, 35, 0.10);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .poster-card.export-mode {
+    width: 540px !important;
+    max-width: 540px !important;
+    height: 720px !important;
+    padding: 32px 32px 28px !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+  .frame {
+    position: absolute;
+    inset: 10px;
+    border: 1px solid #E5DACB;
+    border-radius: 14px;
+    pointer-events: none;
+  }
+  .export-mode .frame {
+    inset: 14px;
+    border-radius: 18px;
+  }
+
+  .top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    border-bottom: 1.5px solid #EAE0D2;
+    padding-bottom: 10px;
+    gap: 8px;
+  }
+  .month-en {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 10px;
+    letter-spacing: 1.8px;
+    color: #A67B5B;
+    margin-bottom: 3px;
+  }
+  .export-mode .month-en { font-size: 11px; letter-spacing: 2.2px; margin-bottom: 4px; }
+  .title {
+    font-size: 18px;
+    font-weight: 900;
+    color: #362B25;
+    letter-spacing: 0.3px;
+    line-height: 1.2;
+  }
+  .export-mode .title { font-size: 23px; letter-spacing: 1px; }
+  .brand-seal {
+    background: #362B25;
+    color: #F5E6D3;
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 5px 10px;
+    border-radius: 999px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .export-mode .brand-seal { font-size: 11px; padding: 5px 12px; }
+
+  .update-bar {
+    margin: 11px 0 9px;
+    background: #FFF6E8;
+    border: 1px solid #EAD2B0;
+    border-radius: 10px;
+    padding: 7px 11px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    color: #7D532D;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .export-mode .update-bar {
+    margin: 12px 0 10px;
+    padding: 7px 14px;
+    font-size: 11.5px;
+  }
+  .update-bar .sub-r { font-size: 10.5px; opacity: 0.9; white-space: nowrap; }
+
+  .legend {
+    display: flex;
+    gap: 16px;
+    justify-content: center;
+    margin: 8px 0 10px;
+    font-size: 11.5px;
+    color: #5C4E45;
+    font-weight: 700;
+  }
+  .export-mode .legend { font-size: 12px; gap: 18px; }
+  .lg-item { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .d-full { background: #C84B45; }
+  .d-open { background: #4E8B5B; }
+
+  .cal-head {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    text-align: center;
+    font-size: 11px;
+    font-weight: 700;
+    color: #9A8B7E;
+    margin-bottom: 6px;
+  }
+  .cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+    margin-bottom: 14px;
+  }
+  .export-mode .cal-grid { gap: 8px; margin-bottom: 0; }
+
+  .day {
+    background: #FFFFFF;
+    border: 1px solid #ECE2D5;
+    border-radius: 9px;
+    height: 60px;
+    padding: 5px 1px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    user-select: none;
+    transition: transform 0.1s ease;
+    min-width: 0;
+  }
+  .day:active { transform: scale(0.95); }
+  .export-mode .day { height: 70px; border-radius: 12px; padding: 7px 3px; }
+  .d-num { font-size: 14.5px; font-weight: 800; color: #3A2E28; line-height: 1; }
+  .export-mode .d-num { font-size: 15px; }
+  .d-sub { font-size: 9px; color: #9A8B7E; }
+  .export-mode .d-sub { font-size: 9.5px; }
+  .d-st {
+    font-size: 9px;
+    font-weight: 800;
+    padding: 2px 5px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .export-mode .d-st { font-size: 9.5px; padding: 2px 7px; }
+  .day.full { background: #FDF0EF; border-color: #ECC0BC; }
+  .day.full .d-st { background: #C84B45; color: #fff; }
+  .day.open { background: #F1F8F3; border-color: #C2DFC8; }
+  .day.open .d-st { background: #4E8B5B; color: #fff; }
+
+  .bottom-note {
+    background: #FFFFFF;
+    border: 1.2px solid #E8DDD0;
+    border-radius: 12px;
+    padding: 11px 12px;
+    text-align: center;
+  }
+  .export-mode .bottom-note { border-radius: 14px; padding: 12px 16px; }
+  .bn-main {
+    font-size: 12px;
+    font-weight: 800;
+    color: #4A382E;
+    margin-bottom: 4px;
+  }
+  .export-mode .bn-main { font-size: 12.5px; }
+  .bn-sub {
+    font-size: 10.5px;
+    color: #8C786B;
+    line-height: 1.45;
+  }
+  .export-mode .bn-sub { font-size: 11px; }
+
+  /* EXTERNAL CONTROLS (NEVER CAPTURED IN PNG!) */
+  .controls {
+    width: 100%;
+    max-width: 540px;
+    margin-top: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .tip-pill {
+    text-align: center;
+    font-size: 12px;
+    color: #7D6D62;
+  }
+  .btn-primary {
+    width: 100%;
+    background: linear-gradient(135deg, #3D2E27 0%, #261D18 100%);
+    color: #F7E8D2;
+    border: none;
+    border-radius: 14px;
+    padding: 15px 18px;
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    box-shadow: 0 8px 20px rgba(48, 36, 28, 0.22);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .btn-primary:active { transform: scale(0.98); opacity: 0.92; }
+  .btn-primary:disabled { opacity: 0.65; }
+
+  .sub-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 2px 6px;
+  }
+  .btn-ghost {
+    background: transparent;
+    border: none;
+    color: #8C7A6E;
+    font-size: 12.5px;
+    padding: 6px 8px;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  /* OFFSCREEN STAGE FOR PIXEL-PERFECT 1080x1440 RENDERING */
+  #exportStage {
+    position: fixed;
+    left: -9999px;
+    top: 0;
+    width: 540px;
+    height: 720px;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  /* iOS SAFARI LONG-PRESS PREVIEW MODAL */
+  .modal-mask {
+    position: fixed;
+    inset: 0;
+    background: rgba(20, 16, 14, 0.84);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    z-index: 9999;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px 16px calc(24px + env(safe-area-inset-bottom));
+  }
+  .modal-mask.show { display: flex; }
+  .modal-box {
+    width: 100%;
+    max-width: 400px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+  }
+  .modal-img-wrap {
+    width: 100%;
+    max-height: 72vh;
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 18px 46px rgba(0, 0, 0, 0.45);
+    background: #FAF7F2;
+  }
+  .modal-img-wrap img {
+    width: 100%;
+    height: auto;
+    display: block;
+    -webkit-touch-callout: default;
+  }
+  .modal-hint {
+    background: rgba(255, 246, 232, 0.16);
+    border: 1px solid rgba(245, 224, 192, 0.45);
+    color: #FFF4E2;
+    font-size: 14px;
+    font-weight: 700;
+    padding: 9px 18px;
+    border-radius: 999px;
+    text-align: center;
+  }
+  .modal-btns {
+    display: flex;
+    gap: 10px;
+    width: 100%;
+  }
+  .m-btn {
+    flex: 1;
+    padding: 12px;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 700;
+    border: none;
+    cursor: pointer;
+    text-align: center;
+    text-decoration: none;
+  }
+  .m-btn.dl { background: #E8C597; color: #36261C; }
+  .m-btn.close { background: rgba(255, 255, 255, 0.18); color: #FFF; }
+</style>
+</head>
+<body>
+
+  <!-- 1. POSTER CANVAS (ONLY THIS AREA IS CAPTURED) -->
+  <div id="canvas" class="poster-card">
+    <div class="frame"></div>
+    <div>
+      <div class="top">
+        <div>
+          <div class="month-en">FEBRUARY 2027 · SPRING FESTIVAL</div>
+          <div class="title">2027 春节上门喂宠档期</div>
+        </div>
+        <div class="brand-seal">一禾 · 武汉亲访</div>
+      </div>
+
+      <div class="update-bar" id="updateBar" title="点击手动修改时间">
+        <span>🕒 最新更新时间：<span id="timeOut"></span></span>
+        <span class="sub-r">具体时段以私聊为准</span>
+      </div>
+
+      <div class="legend">
+        <span class="lg-item"><span class="dot d-full"></span>已约满</span>
+        <span class="lg-item"><span class="dot d-open"></span>可接（具体时间私聊）</span>
+      </div>
+
+      <div class="cal-head">
+        <div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div><div>日</div>
+      </div>
+      <div class="cal-grid" id="grid"></div>
+    </div>
+
+    <div class="bottom-note">
+      <div class="bn-main">💡 每日档期实时变动，具体可约时段请私聊一禾确认</div>
+      <div class="bn-sub">1月15日前定金锁档除夕享8折 ｜ 全武汉地铁直达 · 每单留足60分钟不撞单</div>
+    </div>
+  </div>
+
+  <!-- 2. EXTERNAL MOBILE CONTROLS (EXCLUDED FROM EXPORT) -->
+  <div class="controls">
+    <div class="tip-pill">👆 点击上方任意日期切换「可接 / 已约满」· 点击时间栏可手动修改</div>
+    <button class="btn-primary" id="genBtn">✨ 一键生成高清档期图</button>
+    <div class="sub-actions">
+      <button class="btn-ghost" id="refreshTimeBtn">刷新为当前时间</button>
+      <button class="btn-ghost" id="resetBtn">重置全部为可接</button>
+    </div>
+  </div>
+
+  <!-- Offscreen 540x720 stage for guaranteed 1080x1440 HD export on all phones -->
+  <div id="exportStage"></div>
+
+  <!-- 3. iOS & ANDROID IMAGE PREVIEW MODAL -->
+  <div class="modal-mask" id="modal">
+    <div class="modal-box">
+      <div class="modal-img-wrap">
+        <img id="resultImg" src="" alt="2027春节档期高清图">
+      </div>
+      <div class="modal-hint">👆 长按上方图片即可保存到手机相册</div>
+      <div class="modal-btns">
+        <a class="m-btn dl" id="dlLink" download="一禾_2027春节档期图.png">直接下载原图</a>
+        <button class="m-btn close" id="closeModal">返回修改</button>
+      </div>
+    </div>
+  </div>
+
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js" onerror="var s=document.createElement('script');s.src='https://unpkg.com/html2canvas@1.4.1/dist/html2canvas.min.js';document.head.appendChild(s);"></script>
+<script>
+  const STORAGE_KEY = 'yihe_cny2027_schedule_v1';
+
+  const DEFAULT_DAYS = [
+    {d:1, sub:"廿五", st:"open"}, {d:2, sub:"廿六", st:"open"}, {d:3, sub:"峰期", st:"open"},
+    {d:4, sub:"廿八", st:"open"}, {d:5, sub:"除夕", st:"open"}, {d:6, sub:"初一", st:"open"},
+    {d:7, sub:"初二", st:"open"}, {d:8, sub:"初三", st:"open"}, {d:9, sub:"初四", st:"open"},
+    {d:10,sub:"初五", st:"open"}, {d:11,sub:"初六", st:"open"}, {d:12,sub:"初七", st:"open"},
+    {d:13,sub:"初八", st:"open"}, {d:14,sub:"情人节",st:"open"},
+    {d:15,sub:"初十", st:"open"}, {d:16,sub:"十一", st:"open"}, {d:17,sub:"十二", st:"open"},
+    {d:18,sub:"十三", st:"open"}, {d:19,sub:"十四", st:"open"}, {d:20,sub:"元宵", st:"open"},
+    {d:21,sub:"十六", st:"open"}
+  ];
+
+  // 1. Format current local phone time: 202X年X月X日 XX:XX
+  function getNowFormatted() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = now.getMonth() + 1;
+    const d = now.getDate();
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    return `${y}年${m}月${d}日 ${hh}:${mm}`;
+  }
+
+  const timeOut = document.getElementById('timeOut');
+  timeOut.textContent = getNowFormatted();
+
+  document.getElementById('updateBar').addEventListener('click', () => {
+    const edited = prompt('手动修改更新时间（留空保持不变）：', timeOut.textContent);
+    if (edited && edited.trim()) {
+      timeOut.textContent = edited.trim();
+    }
+  });
+
+  document.getElementById('refreshTimeBtn').addEventListener('click', () => {
+    timeOut.textContent = getNowFormatted();
+  });
+
+  // 2. Load & Save localStorage
+  function loadState() {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const map = JSON.parse(saved);
+        return DEFAULT_DAYS.map(item => ({
+          ...item,
+          st: map[item.d] === 'full' ? 'full' : 'open'
+        }));
+      }
+    } catch (e) {}
+    return DEFAULT_DAYS.map(item => ({ ...item }));
+  }
+
+  function saveState(daysArr) {
+    try {
+      const map = {};
+      daysArr.forEach(i => { map[i.d] = i.st; });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
+    } catch (e) {}
+  }
+
+  let days = loadState();
+  const labels = { full: "已约满", open: "可接" };
+  const grid = document.getElementById('grid');
+
+  function renderGrid() {
+    grid.innerHTML = '';
+    days.forEach(item => {
+      const el = document.createElement('div');
+      el.className = `day ${item.st}`;
+      el.innerHTML = `<div class="d-num">${item.d}</div><div class="d-sub">${item.sub}</div><div class="d-st">${labels[item.st]}</div>`;
+      el.addEventListener('click', () => {
+        item.st = item.st === 'open' ? 'full' : 'open';
+        el.className = `day ${item.st}`;
+        el.querySelector('.d-st').textContent = labels[item.st];
+        saveState(days);
+      });
+      grid.appendChild(el);
+    });
+  }
+  renderGrid();
+
+  // 3. Reset all to open
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    if (confirm('确定要把所有日期重置为「可接」吗？')) {
+      days.forEach(i => { i.st = 'open'; });
+      saveState(days);
+      renderGrid();
+    }
+  });
+
+  // 4. One-click 1080x1440 HD PNG export with iOS Safari long-press preview modal
+  const genBtn = document.getElementById('genBtn');
+  const exportStage = document.getElementById('exportStage');
+  const modal = document.getElementById('modal');
+  const resultImg = document.getElementById('resultImg');
+  const dlLink = document.getElementById('dlLink');
+
+  genBtn.addEventListener('click', async () => {
+    if (typeof html2canvas === 'undefined') {
+      alert('截图引擎正在加载中，请稍等 2 秒再点一次，或检查网络连接。');
+      return;
+    }
+    genBtn.disabled = true;
+    genBtn.textContent = '⏳ 正在生成 1080×1440 超清图...';
+
+    try {
+      exportStage.innerHTML = '';
+      const clone = document.getElementById('canvas').cloneNode(true);
+      clone.removeAttribute('id');
+      clone.classList.add('export-mode');
+      exportStage.appendChild(clone);
+
+      const canvas = await html2canvas(clone, {
+        scale: 2,
+        width: 540,
+        height: 720,
+        backgroundColor: '#FAF7F2',
+        useCORS: true,
+        logging: false
+      });
+
+      const dataUrl = canvas.toDataURL('image/png', 1.0);
+      resultImg.src = dataUrl;
+      dlLink.href = dataUrl;
+      dlLink.download = `一禾_2027春节档期_${timeOut.textContent.replace(/[^\d]/g, '').slice(0, 12)}.png`;
+      modal.classList.add('show');
+    } catch (err) {
+      alert('生成失败，请重试：' + err.message);
+    } finally {
+      exportStage.innerHTML = '';
+      genBtn.disabled = false;
+      genBtn.textContent = '✨ 一键生成高清档期图';
+    }
+  });
+
+  document.getElementById('closeModal').addEventListener('click', () => {
+    modal.classList.remove('show');
+  });
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) modal.classList.remove('show');
+  });
+</script>
+</body>
+</html>
